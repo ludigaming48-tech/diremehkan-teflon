@@ -1,17 +1,20 @@
-// The whole place as one three.js scene: sky, river, banks, town, the chain bridge (deck, rails, hangers, chains,
-// backstays, anchors, bunting, flags) deformed every frame from the story physics, the park swing, smoke, clouds
-// and the cast. update(id, f, camera) poses everything for shot `id` at frame f (pure function of id + f).
+// The whole place as one three.js scene: sky, river, banks, town, the chain bridge (kept from the Kentang v3
+// template — inert here, never in frame; bridgeState returns zeros, poseBridge just holds it at rest), smoke,
+// clouds and the cast, PLUS the Teflon sets: the DuPont lab 1938 (bench, shelf, scale, pipes, back wall) around
+// SQUARE and the 1954 kitchen (stove + wajan, table, shelves of pans) around FIELD. The animated TFE gas
+// cylinder + white PTFE powder are posed per frame in poseProps(). update(id, f, camera) poses everything
+// for shot `id` at frame f (pure function of id + f).
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { staticFile } from "remotion";
 import { Batch, Strand, boxGeo, V, lam, buildTown, house, flagTex, Kit, Ray, kitClone } from "./build";
-import { beam, bed, rep, ctex, planksHD, beamHD, stoneHD, cobbleHD, grassHD, furrowHD, chainHD, waterNear, waterFar, cloudHD } from "./paint";
-import { Pen, fxSign, fxApothecary } from "./toon";
+import { beam, bed, rep, ctex, planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD } from "./paint";
+import { Pen } from "./toon";
 import { LIGHTS, LOOK, LightPreset } from "./lights";
 import { TONE, CHAR, LFB, twoTone, untone } from "./shade";
 import { NOINK } from "./ink";
-import { Pool, Actor, Fx, stage, snapFx, splashFx, creakFx, SIGN_AT, SU_SWING } from "./cast";
-import { FPS, D0, SHOTS, PARK, FIELD, GATE, ANCHOR, SNAP, camAt, bridgeState, deckY, dropW, shapeZ, snapEnd, front, BridgeState, V3, smooth, FOREGROUND, ShotDef } from "./story";
+import { Pool, Actor, Fx, stage } from "./cast";
+import { FPS, D0, SHOTS, LAB_BENCH, LAB_SHELF, LAB_SCALE, ANCHOR, SNAP, camAt, bridgeState, deckY, dropW, shapeZ, snapEnd, BridgeState, V3, smooth, FOREGROUND, ShotDef } from "./story";
 
 // ---------------- assets ----------------
 const KENNEY = ["tree_oak", "tree_default", "tree_detailed", "tree_fat", "tree_cone", "tree-high-round", "tree", "plant_bushLarge", "plant_bushDetailed",
@@ -64,7 +67,7 @@ const haloTex = () => ctex("sunHalo", 256, 256, (g) => {
 });
 /** per-shot sun override (lighting.md 9.1 notes: front-light the town wide); story.ts ShotDef sunAz/sunEl win if present */
 // shot 12: the park is ringed by trees and houses, so a low sun ahead-right puts the whole lawn in their shadow
-const SUN_SHOT: Record<number, { az?: number; el?: number }> = { 2: { az: 120 }, 11: { az: -70, el: 8 }, 12: { az: -30, el: 18 } };
+const SUN_SHOT: Record<number, { az?: number; el?: number }> = {};
 const smokeTex = () => ctex("smoke", 256, 256, (g) => {
   const p = new Pen(g);
   for (const [x, y, r, c] of [[90, 150, 60, "#8f8d96"], [150, 120, 70, "#a3a1aa"], [170, 165, 55, "#8f8d96"], [120, 100, 50, "#b4b2ba"]] as const) p.ell(x, y, r, r * 0.85, c, 0);
@@ -92,7 +95,6 @@ export class World {
   private pool = new Pool();
   private actors: Actor[] = [];
   private fxs: Fx[] = [];
-  private swing: Actor;
   private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private fill: THREE.DirectionalLight;
   private sky: THREE.Mesh; private skyMat: THREE.ShaderMaterial;
   private fog = new THREE.Fog("#bccbec", 25, 420);
@@ -108,9 +110,9 @@ export class World {
   private flags: THREE.Mesh[] = [];
   private smoke: { m: THREE.Mesh; mat: THREE.MeshLambertMaterial; top: V3; k: number }[] = [];
   private clouds: THREE.Mesh[] = [];
-  private sign = new THREE.Group();
-  private fieldBushes: THREE.Object3D[] = [];
-  private sprouts: THREE.Object3D[] = [];
+  private cyl: THREE.Group;
+  private powder: THREE.Mesh;
+  private pour: THREE.Mesh;
   private frustum = new THREE.Frustum();
   private m4 = new THREE.Matrix4(); private v = new THREE.Vector3(); private sph = new THREE.Sphere();
 
@@ -214,40 +216,9 @@ export class World {
         }
       }
     }
-    // park swing set (frame only; the swing itself is a sprite hanging from the bar at PARK, travelling in x):
-    // top bar along z, one A-frame at each end (legs spread in x, wide enough that the arc stays inside both A's
-    // on screen), the seat midway between them
-    // (A's at z +-2.2 with legs +-3.0: the near A is close enough to the lens that the parent and the arc stay inside it)
-    for (const zz of [-2.2, 2.2]) for (const s of [-1, 1])
-      b.add(beamBetween(V(PARK[0], D0 + 3.0, PARK[2] + zz), V(PARK[0] + s * 3.0, D0, PARK[2] + zz), 0.15), M.wood);
-    b.add(beamBetween(V(PARK[0], D0 + 3.0, PARK[2] - 2.35), V(PARK[0], D0 + 3.0, PARK[2] + 2.35), 0.17), M.wood);
-    const sandG = new THREE.CircleGeometry(3.4, 32); sandG.rotateX(-Math.PI / 2);
-    b.add(sandG, M.sand, new THREE.Matrix4().makeTranslation(PARK[0], D0 + 0.012, PARK[2]));
     b.build(R);
     buildTown(R, kit, sightLines());
 
-    // ---- potato field east of town (Kentang Parmentier): furrow strips + potato bushes in rows,
-    // cypress row behind, PARIS sign at the gate; garden patch for the nobles' feast; sprouts near the
-    // square houses (visible only in shot 10, the twist). Bushes hide in shot 9 (the field is looted empty).
-    const fb = new Batch();
-    // plowed soil with real clod/ridge texture (furrowHD: #bb935f crowns, #3b2d27 grooves) — was flat #6b4a2f
-    const Mfur = lam("furrowHD", () => ({ map: furrowHD() }));
-    for (let i = 0; i < 12; i++) {
-      const x = FIELD[0] - 24 + i * 4.5;
-      // flat quads, NOT boxes: a box's vertical side faces away from the low golden sun and renders as a
-      // blue-violet stripe along every furrow (v1 frame 120; still visible with 0.04-high boxes). The ridge
-      // profile lives in the texture now. +0.012 m sits above the ground but below the blob shadows (0.018).
-      fb.add(quadUp(x - 1.25, x + 1.25, 48, 92, 1.25, 22, 0.012), Mfur);
-    }
-    fb.build(R);
-    const jit = (i: number, j: number) => ((((i * 37 + j * 17) % 10) / 10) - 0.5) * 0.6;
-    for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) {
-      const o = kitClone(kit, "plant_bush", 0.55);
-      if (!o) continue;
-      o.position.set(FIELD[0] - 24 + i * 4.5 + jit(i, j), D0 + 0.1, 52 + j * 5);
-      o.rotation.y = (i * 7 + j * 3) % 6;
-      this.fieldBushes.push(o); R.add(o);
-    }
     for (const [x, z] of [[152, 94], [164, 94], [176, 94], [188, 94], [200, 94], [144, 46], [208, 46]] as const) {
       const o = kitClone(kit, "tree_cone", 6);
       if (!o) continue;
@@ -311,55 +282,121 @@ export class World {
       house(fhb, 254, 143, -Math.PI / 2, 9, 8, 7, 0);
       fhb.build(R);
     }
-    // nobles' garden patch at the field's west edge (shot 4): hedges + flowers
-    for (const [x, z] of [[156, 54], [164, 54]] as const) {
-      const o = kitClone(kit, "hedge", 0.9);
-      if (!o) continue;
-      o.position.set(x, D0, z); R.add(o);
+    // ---- DuPont lab 1938 (shots 1-8): bench, shelf, scale, pipes, back wall with a DuPONT sign.
+    // The lab sits in the town street (x -6..6): buildTown's houses flank it on both sides, so the wall spans
+    // only the street width and the shelf/pipes stay inside |x| < 6 (house footprints start at |x| = 6).
+    const Mbench = lam("benchWood", () => ({ map: beam() }));
+    const MwallLab = lam("wallLab", () => ({ map: stoneHD("wallLab", ["#d8cbb2", "#cfc2a8", "#e0d5bd", "#c6b89e"], "#9a8c74") }));
+    const Mwin = lam("labWin", () => ({ color: "#bcd8e8" }));
+    const Mpipe = twoTone(new THREE.MeshPhongMaterial({ color: "#7d8088", specular: "#b0b0b0", shininess: 45 }), 0.15);
+    const MpipeGreen = twoTone(new THREE.MeshPhongMaterial({ color: "#4a6a4a", specular: "#8a8a8a", shininess: 40 }), 0.15);
+    {
+      const lb = new Batch();
+      // floor: cobble tiles under the lab set
+      lb.add(quadUp(-8, 8, 44, 58, 4, 3.5, 0.012), M.cobble);
+      // back wall across the street + windows
+      lb.add(boxGeo(V(-6, D0, 57.5), V(6, D0 + 7, 58), 2), MwallLab);
+      for (const wx of [-3.5, 2.5]) lb.add(boxGeo(V(wx - 0.9, D0 + 3.5, 57.42), V(wx + 0.9, D0 + 5, 57.5), 2), Mwin);
+      // bench: top + legs + lower shelf
+      lb.add(boxGeo(V(-4, D0 + 0.95, 49), V(4, D0 + 1.05, 51), 2), Mbench);
+      for (const [lx, lz] of [[-3.8, 49.2], [3.8, 49.2], [-3.8, 50.8], [3.8, 50.8]] as const)
+        lb.add(boxGeo(V(lx - 0.08, D0, lz - 0.08), V(lx + 0.08, D0 + 0.95, lz + 0.08), 1), Mbench);
+      lb.add(boxGeo(V(-3.5, D0 + 0.3, 49.3), V(3.5, D0 + 0.38, 50.7), 2), Mbench);
+      // shelf behind the bench (the cylinder's overnight spot, shot 3)
+      for (const sy of [1.15, 2.05]) lb.add(boxGeo(V(-4.5, D0 + sy, 54.2), V(-2.5, D0 + sy + 0.1, 54.8), 2), Mbench);
+      for (const [px, pz] of [[-4.4, 54.3], [-2.6, 54.3], [-4.4, 54.7], [-2.6, 54.7]] as const)
+        lb.add(boxGeo(V(px - 0.05, D0, pz - 0.05), V(px + 0.05, D0 + 2.15, pz + 0.05), 1), Mbench);
+      // scale (shot 4)
+      lb.add(boxGeo(V(2.9, D0, 52.2), V(3.5, D0 + 0.3, 52.8), 2), M.steel);
+      lb.add(boxGeo(V(2.95, D0 + 0.3, 52.25), V(3.45, D0 + 0.38, 52.75), 2), M.iron);
+      // pipes rack (Manhattan, shot 8): back plate + 2 vertical pipes + cross pipe + valve wheels
+      lb.add(boxGeo(V(4.3, D0, 46.6), V(5.3, D0 + 2.6, 46.9), 2), MwallLab);
+      for (const px of [4.5, 5.1]) {
+        const pipe = new THREE.CylinderGeometry(0.09, 0.09, 2.4, 10);
+        lb.add(pipe, Mpipe, new THREE.Matrix4().makeTranslation(px, D0 + 1.2, 46.75));
+        const wheel = new THREE.TorusGeometry(0.16, 0.03, 8, 18);
+        lb.add(wheel, M.iron, new THREE.Matrix4().makeTranslation(px, D0 + 1.6, 46.62));
+      }
+      const cross = new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8); cross.rotateZ(Math.PI / 2);
+      lb.add(cross, Mpipe, new THREE.Matrix4().makeTranslation(4.8, D0 + 2.2, 46.75));
+      // flasks on the bench
+      for (const [fx, fz] of [[-2, 49.8], [2.5, 50.3]] as const) {
+        const cone = new THREE.ConeGeometry(0.18, 0.3, 12);
+        lb.add(cone, lam("flaskGlass", () => ({ color: "#bcd8e8" })), new THREE.Matrix4().makeTranslation(fx, D0 + 1.2, fz));
+        const neck = new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8);
+        lb.add(neck, lam("flaskGlass", () => ({ color: "#bcd8e8" })), new THREE.Matrix4().makeTranslation(fx, D0 + 1.42, fz));
+      }
+      lb.build(R);
     }
-    for (const [nm, x, z] of [["flower_redA", 158, 58], ["flower_yellowA", 161, 59], ["flower_purpleA", 163, 57.5], ["flower_redA", 159.5, 60]] as const) {
-      const o = kitClone(kit, nm as string, 0.5);
-      if (!o) continue;
-      o.position.set(x as number, D0, z as number); R.add(o);
-    }
-    // sprouted gardens near the square houses (shot 10 only)
-    for (const [x, z] of [[-8, 46], [8, 47], [-12, 52], [12, 50], [6, 54], [-6, 55]] as const) {
-      const o = kitClone(kit, "plant_bush", 0.45);
-      if (!o) continue;
-      o.position.set(x, D0, z); o.visible = false; this.sprouts.push(o); R.add(o);
-    }
-    // PARIS sign at the field gate (faces west, toward town)
-    const parisTex = ctex("parisSign", 700, 300, (g) => {
-      g.fillStyle = "#8a5a3a"; g.fillRect(0, 0, 700, 300);
+    // DuPONT sign on the lab wall (faces -z, toward the bench cameras)
+    const dupontTex = ctex("dupontSign", 700, 300, (g) => {
+      g.fillStyle = "#3b3f52"; g.fillRect(0, 0, 700, 300);
       g.fillStyle = "#f6ecd2"; g.fillRect(14, 14, 672, 272);
-      g.fillStyle = "#2e2a36"; g.font = "bold 150px serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText("PARIS", 350, 158);
+      g.fillStyle = "#2e2a36"; g.font = "bold 120px serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("DuPONT", 350, 158);
     });
-    const parisBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.73),
-      new THREE.MeshBasicMaterial({ map: parisTex, color: 0xe6e6e6 }));
-    parisBoard.layers.set(NOINK);
-    parisBoard.position.set(GATE[0], D0 + 1.9, GATE[2]); parisBoard.rotation.y = -Math.PI / 2;
-    const parisBack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.79, 1.76), M.wood);
-    parisBack.position.set(GATE[0] + 0.04, D0 + 1.9, GATE[2]);
-    const parisPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, 0.12), M.wood);
-    parisPost.position.set(GATE[0], D0 + 1.15, GATE[2]);
-    R.add(parisBoard, parisBack, parisPost);
-    // apothecary (mortar) sign in the square, on posts at the street side (faces -z, toward street cameras)
-    const apothBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.04),
-      new THREE.MeshBasicMaterial({ map: ctex("apothecary", 700, 520, (g) => fxApothecary(new Pen(g))), alphaTest: 0.5, color: 0xe6e6e6 }));
-    apothBoard.layers.set(NOINK);
-    apothBoard.position.set(-4.5, D0 + 2.1, 52);
-    apothBoard.rotation.y = Math.PI;
-    const apothBack = new THREE.Mesh(new THREE.BoxGeometry(1.46, 1.1, 0.06), M.wood);
-    apothBack.position.set(-4.5, D0 + 2.1, 52.04);
-    for (const s of [-1, 1]) {
-      const pp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), M.wood);
-      pp.position.set(-4.5 + s * 0.52, D0 + 1.1, 52); R.add(pp);
+    const dupontBoard = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.94),
+      new THREE.MeshBasicMaterial({ map: dupontTex, color: 0xe6e6e6 }));
+    dupontBoard.layers.set(NOINK);
+    dupontBoard.position.set(0, D0 + 5.6, 57.44); dupontBoard.rotation.y = Math.PI;
+    R.add(dupontBoard);
+    // ---- 1954 kitchen (shots 9-10): stove + wajan, table, shelves of pans, back wall.
+    // Far east of town (x 168..192): no town houses here, only the field fence + trees as backdrop.
+    {
+      const kb = new Batch();
+      const MwallKit = lam("wallKit", () => ({ map: stoneHD("wallKit", ["#e8ddc8", "#dfd2b6", "#efe5cf", "#d5c6a8"], "#a89a7c") }));
+      const Mstove = lam("stove", () => ({ color: "#5a5a62" }));
+      const Mpan = lam("panDark", () => ({ color: "#24262e" }));
+      kb.add(quadUp(168, 192, 62, 76, 6, 3.5, 0.012), lam("floorWood", () => ({ map: beam() })));
+      kb.add(boxGeo(V(168, D0, 75.5), V(192, D0 + 6.5, 76), 2), MwallKit);
+      kb.add(boxGeo(V(185, D0 + 3.5, 75.42), V(187, D0 + 5, 75.5), 2), Mwin);
+      // stove + burners + wajan (pan on the front burner, handle toward the camera)
+      kb.add(boxGeo(V(178.5, D0, 69), V(181.5, D0 + 0.9, 71), 2), Mstove);
+      for (const [bx, bz] of [[179.3, 70], [180.7, 70]] as const) {
+        const burn = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14);
+        kb.add(burn, M.iron, new THREE.Matrix4().makeTranslation(bx, D0 + 0.93, bz));
+      }
+      const pan = new THREE.CylinderGeometry(0.42, 0.42, 0.07, 20);
+      kb.add(pan, Mpan, new THREE.Matrix4().makeTranslation(179.3, D0 + 1.0, 70));
+      kb.add(boxGeo(V(179.22, D0 + 0.98, 68.6), V(179.38, D0 + 1.04, 69.6), 1), M.iron); // handle
+      // table + jars
+      kb.add(boxGeo(V(174, D0 + 0.95, 65), V(177, D0 + 1.05, 67), 2), Mbench);
+      for (const [lx, lz] of [[174.2, 65.2], [176.8, 65.2], [174.2, 66.8], [176.8, 66.8]] as const)
+        kb.add(boxGeo(V(lx - 0.07, D0, lz - 0.07), V(lx + 0.07, D0 + 0.95, lz + 0.07), 1), Mbench);
+      for (const [jx, jz] of [[174.6, 65.6], [175.6, 66.4]] as const) {
+        const jar = new THREE.CylinderGeometry(0.14, 0.14, 0.34, 12);
+        kb.add(jar, lam("jarGlass", () => ({ color: "#bcd8e8" })), new THREE.Matrix4().makeTranslation(jx, D0 + 1.22, jz));
+      }
+      // shelves on the wall with pans standing on them
+      for (const sy of [2.2, 3.2]) kb.add(boxGeo(V(170, D0 + sy, 75.2), V(178, D0 + sy + 0.09, 75.5), 2), Mbench);
+      for (const [px, py] of [[171, 2.29], [173, 2.29], [175, 2.29], [177, 2.29], [172, 3.29], [174.5, 3.29], [177, 3.29]] as const) {
+        const disc = new THREE.CylinderGeometry(0.28, 0.28, 0.05, 16);
+        disc.rotateX(Math.PI / 2 - 0.25);
+        kb.add(disc, Mpan, new THREE.Matrix4().makeTranslation(px, D0 + py + 0.28, 75.32));
+      }
+      // stool
+      kb.add(boxGeo(V(182.7, D0, 71.2), V(183.3, D0 + 0.45, 71.8), 2), Mbench);
+      kb.build(R);
     }
-    R.add(apothBoard, apothBack);
-    // wooden cupboard in the square (the child's cookie jar sits on top, shot 8) — west edge of the street, under the apothecary sign
-    const cup = new THREE.Mesh(boxGeo(V(-5.2, D0, 52.6), V(-4.0, D0 + 1.8, 53.1), 2), M.wood);
-    cup.castShadow = true; cup.receiveShadow = true; R.add(cup);
+    // ---- animated props: the TFE gas cylinder + the white PTFE powder (posed per frame in poseProps) ----
+    this.cyl = new THREE.Group();
+    {
+      const cylBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 20), MpipeGreen);
+      cylBody.castShadow = true; cylBody.receiveShadow = true;
+      const cylCap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.18, 12), M.steel);
+      cylCap.position.y = 0.62;
+      const cylValve = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 8), M.steel);
+      cylValve.position.y = 0.78;
+      const cylWheel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 8, 18), M.iron);
+      cylWheel.rotation.x = Math.PI / 2; cylWheel.position.y = 0.86;
+      this.cyl.add(cylBody, cylCap, cylValve, cylWheel);
+    }
+    R.add(this.cyl);
+    this.powder = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 14), lam("powder", () => ({ color: "#f4f1ea" })));
+    this.powder.castShadow = true; this.powder.receiveShadow = true;
+    R.add(this.powder);
+    this.pour = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.28, 10), lam("pour", () => ({ color: "#ffffff" })));
+    R.add(this.pour);
 
     // water: its own mesh so the ripples can drift
     // river: depression-angle gradient + sparse marks (textures.md 5.2 #4), sun visibility captured for the bridge shadow
@@ -448,17 +485,6 @@ export class World {
         m.layers.set(NOINK);
         this.smoke.push({ m, mat, top: top as unknown as V3, k: k / n }); R.add(m);
       }
-    // the new rule's sign (shots 14-15)
-    // unlit painted face: lit by the side sun it went grey-blue and the pictogram could not be read
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.04), new THREE.MeshBasicMaterial({ map: ctex("sign", 700, 520, (g) => fxSign(new Pen(g))), alphaTest: 0.5, color: 0xe6e6e6 }));
-    board.layers.set(NOINK);
-    board.position.set(SIGN_AT[0], D0 + 1.62, SIGN_AT[2] - 0.04); board.rotation.y = Math.PI;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.46, 1.1, 0.06), M.wood); back.position.set(SIGN_AT[0], D0 + 1.62, SIGN_AT[2] + 0.0);
-    this.sign.add(board, back);
-    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 0.12), M.wood); p.position.set(SIGN_AT[0] + s * 0.52, D0 + 1.07, SIGN_AT[2] + 0.07); this.sign.add(p); }
-    this.sign.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
-    R.add(this.sign);
-    this.swing = new Actor(R, swingGeo);
     // the CAM agent's near framing objects: built once, never passed through the sight-line filter, toggled per frame
     for (const fg of FOREGROUND) {
       const o = kitClone(kit, fg.kit, fg.s ?? 1);
@@ -543,10 +569,6 @@ export class World {
     for (const g of this.fgs) g.o.visible = f >= g.a && f < g.b && g.a < s.b && g.b > s.a;
     // ---- bridge ----
     this.poseBridge(b, t, tau, id);
-    this.sign.visible = id >= 14;
-    // potato field: bushes vanish in shot 9 (looted empty), sprouts appear only in shot 10 (the twist)
-    for (const o of this.fieldBushes) o.visible = id !== 9;
-    for (const o of this.sprouts) o.visible = id === 10;
     for (const sm of this.smoke) {
       const u = (t * 0.11 + sm.k) % 1, sz = 3 + u * 9;
       sm.m.position.set(sm.top[0] - u * 18, sm.top[1] + u * 13 + u * u * 4, sm.top[2] + u * 3);
@@ -555,23 +577,16 @@ export class World {
     }
     // ---- cast + effects ----
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
-    const st = stage(id, t, b, { pos: cam.position, right });
-    if (id === 8) {
-      snapFx(tau, BOLT, st); splashFx(tau, st);
-      if (tau > 33.1 && tau < SNAP) creakFx(t, [[BOLT[0] + 0.3, BOLT[1] + 0.14, BOLT[2] - 0.12], [BOLT[0] - 0.32, BOLT[1] + 0.08, BOLT[2] - 0.12]], st, 0.3);
-    }
-    if (id === 7 && t > 28.9) {
-      const F = front(tau);
-      creakFx(t, [3, 5.5, 8].map((dz) => [-2.7, chainY(F + dz, b) + 0.35, F + dz] as V3), st);
-    }
+    const st = stage(id, t, { pos: cam.position, right });
+    this.poseProps(id, f);
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const tint = s.light === "golden" ? "#ffcf9e" : "#ffffff";
     let ai = 0;
     const used: Actor[] = [];
     for (const p of st.places) {
       const sc2 = p.scale ?? 1;
-      if (p.geo !== "swing" && !this.frustum.intersectsSphere(this.sph.set(this.v.set(p.x, p.y + 1.1 * sc2, p.z), 3.5))) continue;
-      const a = p.geo === "swing" ? this.swing : this.actor(ai++);
+      if (!this.frustum.intersectsSphere(this.sph.set(this.v.set(p.x, p.y + 1.1 * sc2, p.z), 3.5))) continue;
+      const a = this.actor(ai++);
       const [w, h, k] = p.size ?? [300, 500, 0.5];
       a.r = this.pool.req(p.key, w, h, k, p.draw);
       a.mesh.visible = true;
@@ -579,11 +594,10 @@ export class World {
       a.mesh.rotation.set(0, p.yaw ?? Math.atan2(cam.position.x - p.x, cam.position.z - p.z), p.roll ?? 0);
       a.mesh.scale.set(p.mirror ? -sc2 : sc2, sc2, sc2);
       if (a.mat.emissiveMap) a.mat.emissive.set(tint); // legacy emissive card until the CHAR agent's cardShade lands
-      a.mesh.castShadow = p.geo === "swing" ? true : L.actorShadow; // day: soft contact blobs instead (CHAR agent)
+      a.mesh.castShadow = L.actorShadow; // day: soft contact blobs instead (CHAR agent)
       used.push(a);
     }
     for (let i = ai; i < this.actors.length; i++) this.actors[i].mesh.visible = false;
-    if (!used.includes(this.swing)) this.swing.mesh.visible = false;
     let fi = 0;
     const fused: Fx[] = [];
     for (const p of st.fx) {
@@ -603,6 +617,43 @@ export class World {
     for (const a of used) a.bind();
     for (const e of fused) e.bind();
     return focus;
+  }
+
+  /** the TFE cylinder + powder, posed per frame: bench (1-2) -> shelf (3) -> bench/scale (4) ->
+   *  flipped onto its side on the bench (5-8, "membalik" f723-760; valve ends over the powder spot at
+   *  x 0.5, powder pours f769-800) -> hidden in the kitchen (9-10). Pure function of (id, f). */
+  private poseProps(id: number, f: number) {
+    const benchTop = D0 + 1.05, cylH = 0.55;
+    if (id <= 2) {
+      this.cyl.position.set(0.5, benchTop + cylH, LAB_BENCH[2] - 0.5);
+      this.cyl.rotation.set(0, 0, 0); this.cyl.visible = true;
+    } else if (id === 3) {
+      this.cyl.position.set(LAB_SHELF[0], D0 + 1.25 + cylH, LAB_SHELF[2]);
+      this.cyl.rotation.set(0, 0, 0); this.cyl.visible = true;
+    } else if (id === 4) {
+      if (f < 600) this.cyl.position.set(0.5, benchTop + cylH, LAB_BENCH[2] - 0.5);
+      else this.cyl.position.set(LAB_SCALE[0], D0 + 0.38 + cylH, LAB_SCALE[2]);
+      this.cyl.rotation.set(0, 0, 0); this.cyl.visible = true;
+    } else if (id >= 5 && id <= 8) {
+      const u = smooth((f - 723) / 37);
+      this.cyl.position.set(0.5 + 0.73 * u, (benchTop + cylH) + (D0 + 1.33 - (benchTop + cylH)) * u + Math.sin(u * Math.PI) * 0.15, LAB_BENCH[2] - 0.5);
+      this.cyl.rotation.set(0, 0, (Math.PI / 2) * u);
+      this.cyl.visible = true;
+    } else this.cyl.visible = false;
+    // powder pile: grows while the powder pours (f769-800), stays through shot 8, gone in the kitchen
+    const pg = id >= 9 ? 0 : id < 5 ? 0 : smooth((f - 769) / 31);
+    this.powder.visible = pg > 0.01;
+    this.powder.position.set(0.5, benchTop + 0.1, LAB_BENCH[2] - 0.5);
+    const ps = 0.4 + 0.6 * pg;
+    this.powder.scale.set(ps, 0.45 * ps, ps);
+    // pour stream: only while pouring (f769-800, shot 5)
+    const pouring = id === 5 && f >= 769 && f < 800;
+    this.pour.visible = pouring;
+    if (pouring) {
+      this.pour.position.set(0.5, D0 + 1.19, LAB_BENCH[2] - 0.5);
+      const s = 0.8 + 0.2 * Math.sin(f * 0.5);
+      this.pour.scale.set(s, 1, s);
+    }
   }
 
   private poseBridge(b: BridgeState, t: number, tau: number, id: number) {
@@ -705,7 +756,6 @@ const WATER_COL = `
   wc = mix(wc, wGlint, mk.b * (0.3 + 0.5 * wf));
   diffuseColor.rgb = wc;`;
 
-const swingGeo = (() => { const g = new THREE.PlaneGeometry(700 * SU_SWING, 2300 * SU_SWING); g.translate(0, -(1150 - 20) * SU_SWING, 0); return g; })();
 /** horizontal quad facing up at height D0 + dy covering x0..x1, z0..z1 (z0 < z1) */
 function quadUp(x0: number, x1: number, z0: number, z1: number, u: number, v: number, dy = 0) {
   const y = D0 + dy, g = new THREE.BufferGeometry();

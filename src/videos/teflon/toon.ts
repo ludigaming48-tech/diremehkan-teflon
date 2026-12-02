@@ -60,6 +60,13 @@ export const PARMENTIER: Outfit = { jacket: "#2f5cb5", pants: "#3b3f52", boots: 
 export const FARMER: Outfit = { jacket: "#8a5a34", pants: "#4a3b2a", boots: "#4a3426", hat: "cap", cap: "#c22e2e" };
 export const GUARD: Outfit = { jacket: "#2f4fa0", pants: "#2e3a55", boots: "#1d1b22", hat: "shako", belt: "#f1efe6", buttons: "#e8c45a", rifle: true };
 export const NOBLE: Outfit = { jacket: "#c25a7a", pants: "#3b3f52", boots: "#5a3b2a", hat: "hair", hair: "#f2d06a", dress: "#e8b4c8" };
+/** Teflon cast (research/04-teflon/STUDY.md): Plunkett white lab coat + glasses + grey hair;
+ *  Rebok (assistant) green-grey coat + dark hair; Grégoire brown coat + dark beret + moustache;
+ *  Colette brown hair + mustard dress. */
+export const PLUNKETT: Outfit = { jacket: "#f2f0ea", pants: "#3b3f52", boots: "#2e2a36", hat: "hair", hair: "#8a8a86", buttons: "#b9b3a4", glasses: true };
+export const REBOK: Outfit = { jacket: "#5d7a3a", pants: "#3b3f52", boots: "#4a3426", hat: "hair", hair: "#2a201a" };
+export const GREGOIRE: Outfit = { jacket: "#8a5a34", pants: "#4a3b2a", boots: "#4a3426", hat: "cap", cap: "#3a3d47", moustache: "#4a3020" };
+export const COLETTE: Outfit = { jacket: "#7a4a6a", pants: "#3b3f52", boots: "#5a3b2a", hat: "hair", hair: "#5a3b2a", dress: "#d9a441" };
 export const SKINS = [SKIN, "#f5c9a0", "#ecd0b6", "#c99067"];
 
 export const soldier = (v = 0, extra: Partial<Outfit> = {}): Outfit => {
