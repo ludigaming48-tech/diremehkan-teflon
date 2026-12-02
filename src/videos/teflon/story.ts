@@ -128,7 +128,12 @@ const zoom = (pos: V3, look: V3, fov: number, k: number, rest: Partial<Cam> = {}
 // ---- framings (f -> camera); each pushes in from the frame its key starts ----
 // shot 1 (hook, golden lab): wide of Plunkett + Rebok at the bench -> MS of the two + heavy cylinder
 const S1a = (f: number) => dolly([-6, D0 + 2.6, 42], [0, D0 + 1.4, 50], pushK(f, 0, 0.0025), { fov: 44 });
-const S1b = (f: number) => dolly([-2.5, D0 + 1.8, 45.5], [0, D0 + 1.5, 50], pushK(f, 40, 0.002), { fov: 40, roll: -0.03 });
+const S1b = (f: number) => dolly([-3.5, D0 + 1.8, 45.5], [0, D0 + 1.5, 50], pushK(f, 40, 0.002), { fov: 40, roll: -0.03 });
+// NOTE (fix 2 Des, run 46830444272 QA): S1b lama [-2.5,...] membuat Plunkett geser keluar frame kanan
+// (f100 setengah wajah, f150 3/4 keluar) karena lintasan dolly hampir sejajar sumbu pandang di x=-1.5.
+// camcheck.py (proyeksi pinhole, terverifikasi vs frame asli f60/f100/f150): x=-3.5 -> P NDC +0.18
+// di f164 (tepi +0.92..-0.42, utuh), tabung -0.78 (utuh). Rebok tetap di luar frame selama S1b
+// (sudah begitu di render lama: R NDC -1.24 di f60) — VO f40-164 soal Plunkett + tabung.
 // shot 2 (1938 lab): wide from the other side -> MS Plunkett at the bench -> CU of the TFE cylinder
 const S2a = (f: number) => dolly([6, D0 + 3, 42.5], [-1, D0 + 1.5, 51], pushK(f, 164, 0.002), { fov: 46 });
 const S2b = (f: number) => dolly([-3.5, D0 + 1.9, 45], [-1.5, D0 + 1.6, 50], pushK(f, 240, 0.002), { fov: 38 });
