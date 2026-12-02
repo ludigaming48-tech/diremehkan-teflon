@@ -253,10 +253,10 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   const C: Who = { i: 4, o: COLETTE, okey: "colette" };
   if (id === 1) { // HOOK: golden lab — Plunkett + Rebok at the bench, puzzled at the still-heavy cylinder (t >= 4.66)
     stand(cam, t, out, P, -1.5, 48.2, t >= 4.66 ? "nervous" : "neutral");
-    stand(cam, t, out, R, 1.6, 48.2, "neutral");
+    stand(cam, t, out, R, 0.2, 48.2, "neutral"); // R x 1.6->0.2: at z 48.2 the old x put Rebok off-frame left (test2 f0/f29); 0.2 keeps him ~15% in, clear of the cylinder (screen ~35%)
   } else if (id === 2) { // 1938: Plunkett at the bench, Rebok beside; flask raised on "membuat" is shot 3, not here
     stand(cam, t, out, P, -1.5, 48.2, "neutral");
-    stand(cam, t, out, R, 1.6, 48.2, "neutral");
+    stand(cam, t, out, R, 0.2, 48.2, "neutral"); // same as shot 1 (see above)
   } else if (id === 3) { // SEMALAM: at the shelf — Plunkett stores the TFE cylinder, flask in hand while making refrigerant
     stand(cam, t, out, P, -2.6, 53.4, "neutral");
     stand(cam, t, out, R, -4.6, 53.8, "neutral");
