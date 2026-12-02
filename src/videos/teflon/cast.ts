@@ -252,35 +252,35 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   const G: Who = { i: 3, o: GREGOIRE, okey: "greg" };
   const C: Who = { i: 4, o: COLETTE, okey: "colette" };
   if (id === 1) { // HOOK: golden lab — Plunkett + Rebok at the bench, puzzled at the still-heavy cylinder (t >= 4.66)
-    stand(cam, t, out, P, -1.5, 50, t >= 4.66 ? "nervous" : "neutral");
-    stand(cam, t, out, R, 1.6, 50.6, "neutral");
+    stand(cam, t, out, P, -1.5, 48.2, t >= 4.66 ? "nervous" : "neutral");
+    stand(cam, t, out, R, 1.6, 48.2, "neutral");
   } else if (id === 2) { // 1938: Plunkett at the bench, Rebok beside; flask raised on "membuat" is shot 3, not here
-    stand(cam, t, out, P, -1.5, 50, "neutral");
-    stand(cam, t, out, R, 1.6, 50.6, "neutral");
+    stand(cam, t, out, P, -1.5, 48.2, "neutral");
+    stand(cam, t, out, R, 1.6, 48.2, "neutral");
   } else if (id === 3) { // SEMALAM: at the shelf — Plunkett stores the TFE cylinder, flask in hand while making refrigerant
-    stand(cam, t, out, P, -2.6, 54.2, "neutral");
-    stand(cam, t, out, R, -4.6, 54.6, "neutral");
-    if (t >= 11.98 && t < 13.62) out.fx.push({ key: "flask", cw: 300, ch: 300, draw: flaskDraw, x: -2.6, y: D0 + 1.9, z: 54.2, w: 0.42, h: 0.42 });
+    stand(cam, t, out, P, -2.6, 53.4, "neutral");
+    stand(cam, t, out, R, -4.6, 53.8, "neutral");
+    if (t >= 11.98 && t < 13.62) out.fx.push({ key: "flask", cw: 300, ch: 300, draw: flaskDraw, x: -2.6, y: D0 + 1.9, z: 53.4, w: 0.42, h: 0.42 });
   } else if (id === 4) { // KERAN DIBUKA: nothing comes out (t >= 19.84) — shock, then the scale
-    stand(cam, t, out, P, 0.3, 49.8, t >= 19.84 ? "shock" : "neutral");
-    stand(cam, t, out, R, 2, 50.5, t >= 19.84 ? "nervous" : "neutral");
+    stand(cam, t, out, P, 0.3, 48.2, t >= 19.84 ? "shock" : "neutral");
+    stand(cam, t, out, R, 2, 48.6, t >= 19.84 ? "nervous" : "neutral");
   } else if (id === 5) { // DIBALIK: cylinder flipped on "membalik" (t 24.1), powder pours on "keluarlah" (t 25.62)
-    stand(cam, t, out, P, -1, 50, t >= 25.62 ? "grin" : "nervous");
-    stand(cam, t, out, R, 1.8, 50.6, t >= 25.62 ? "grin" : "shock");
+    stand(cam, t, out, P, -1, 48.2, t >= 25.62 ? "grin" : "nervous");
+    stand(cam, t, out, R, 1.8, 48.6, t >= 25.62 ? "grin" : "shock");
     if (t >= 25.62 && t < 26.6) {
       const u = q((t - 25.62) / 0.98, 30);
       out.fx.push({ key: `pour${u}`, cw: 500, ch: 500, draw: (p) => fxPuff(p, u), x: 0.5, y: D0 + 1.3, z: 49.5, w: 0.9, h: 0.9 });
     }
   } else if (id === 6) { // PADATAN: the gas became a solid — Plunkett examines the powder, grins on "berubah" (t 29.5)
-    stand(cam, t, out, P, -1, 50, t >= 29.5 ? "grin" : "neutral");
-    stand(cam, t, out, R, 1.8, 50.6, "grin");
+    stand(cam, t, out, P, -1, 48.2, t >= 29.5 ? "grin" : "neutral");
+    stand(cam, t, out, R, 1.8, 48.6, "grin");
     if (t >= 30.8 && t < 31.34) { // white sparkle on "padatan"
       const u = q((t - 30.8) / 0.54, 30);
       out.fx.push({ key: `powderstar${u}`, cw: 420, ch: 210, draw: (p) => fxStars(p, u), x: 0.5, y: D0 + 1.4, z: 49.5, w: 0.9, h: 0.45 });
     }
   } else if (id === 7) { // DIUJI: heat-proof (flame t 40.56-41.48), nothing sticks (stars t 42.26-43.66)
-    stand(cam, t, out, P, -1, 50, t >= 40.56 ? "grin" : "neutral");
-    stand(cam, t, out, R, 1.8, 50.6, "neutral");
+    stand(cam, t, out, P, -1, 48.2, t >= 40.56 ? "grin" : "neutral");
+    stand(cam, t, out, R, 1.8, 48.6, "neutral");
     if (t >= 40.56 && t < 41.48) {
       const u = q((t - 40.56) / 0.92, 30);
       out.fx.push({ key: `flame${u}`, cw: 500, ch: 500, draw: (p) => fxBurst(p, u, "#ff9a3c"), x: 0.5, y: D0 + 1.4, z: 49.5, w: 0.8, h: 0.8 });
@@ -291,26 +291,26 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
     }
   } else if (id === 8) { // TEFLON: named (flask raised t >= 44.28), then the secret Manhattan pipes (t >= 47.86)
     if (t < 47.86) {
-      stand(cam, t, out, P, -1, 50, "grin");
-      stand(cam, t, out, R, 1.8, 50.6, "grin");
-      if (t >= 44.28) out.fx.push({ key: "flask-up", cw: 300, ch: 300, draw: flaskDraw, x: -1, y: D0 + 2.15, z: 50, w: 0.42, h: 0.42 });
+      stand(cam, t, out, P, -1, 48.2, "grin");
+      stand(cam, t, out, R, 1.8, 48.6, "grin");
+      if (t >= 44.28) out.fx.push({ key: "flask-up", cw: 300, ch: 300, draw: flaskDraw, x: -1, y: D0 + 2.15, z: 48.2, w: 0.42, h: 0.42 });
     } else {
-      stand(cam, t, out, P, 3.8, 47, "stern");
-      stand(cam, t, out, R, 5.8, 47.3, "neutral");
+      stand(cam, t, out, P, 3.8, 45.6, "stern");
+      stand(cam, t, out, R, 5.8, 45.9, "neutral");
     }
   } else if (id === 9) { // 1954: Grégoire + Colette in the kitchen; pan held up on "lahirlah" (t 57.12)
-    stand(cam, t, out, G, 178.5, 70, t >= 57.12 ? "laugh" : "grin");
-    stand(cam, t, out, C, 181.8, 70.5, "smile");
+    stand(cam, t, out, G, 178.5, 69.5, t >= 57.12 ? "laugh" : "grin");
+    stand(cam, t, out, C, 183, 69.5, "smile");
     if (t >= 55.28 && t < 56.02) { // flame under the wajan while coating it
       const u = q((t - 55.28) / 0.74, 30);
       out.fx.push({ key: `stove${u}`, cw: 500, ch: 500, draw: (p) => fxBurst(p, u, "#ff9a3c"), x: 180, y: D0 + 1.1, z: 70, w: 0.8, h: 0.8 });
     }
-    if (t >= 57.12) out.fx.push({ key: "pan-up", cw: 400, ch: 300, draw: panDraw, x: 178.5, y: D0 + 2.1, z: 70, w: 0.7, h: 0.53 });
+    if (t >= 57.12) out.fx.push({ key: "pan-up", cw: 400, ch: 300, draw: panDraw, x: 178.5, y: D0 + 2.1, z: 69.5, w: 0.7, h: 0.53 });
   } else if (id === 10) { // TWIST: Grégoire laughs with the pan, Colette + a neighbour smile among the shelves of pans
-    stand(cam, t, out, G, 180, 70, "laugh");
-    stand(cam, t, out, C, 182.5, 70.5, "laugh");
-    stand(cam, t, out, { i: 5, o: townsfolk(2), okey: "f2" }, 176.5, 68, "smile");
-    out.fx.push({ key: "pan-up", cw: 400, ch: 300, draw: panDraw, x: 180, y: D0 + 2.1, z: 70, w: 0.7, h: 0.53 });
+    stand(cam, t, out, G, 178.5, 69.5, "laugh");
+    stand(cam, t, out, C, 183, 69.5, "laugh");
+    stand(cam, t, out, { i: 5, o: townsfolk(2), okey: "f2" }, 176, 67.5, "smile");
+    out.fx.push({ key: "pan-up", cw: 400, ch: 300, draw: panDraw, x: 178.5, y: D0 + 2.1, z: 69.5, w: 0.7, h: 0.53 });
   }
   return out;
 };
